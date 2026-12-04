@@ -7,7 +7,7 @@
 > - **部署顺序**：先把对象迁到 COS、把存储条目的 endpoint 指过去，**再**部署这个构建。顺序反了会出现"所有 HEIC 都不显示"的窗口期，**包括你现在能看的那些旧照片**（它们当前读的是还留着的 Bitiful S4）；
 > - 文中性能、缓存与限制部分的具体数字，是上一轮针对 Bitiful CoreIX 实测得到的，尚未逐条在腾讯云上复测。
 
-- 基线版本：`usememos/memos` @ tag `26.11.3`（`git describe --tags` 会显示 `26.11.3-28-g…`：28 个 fork 提交在其上）。`upstream/main` 已到 `26.12.0-rc.1`，本分支刻意只跟稳定线，未跟进预发布线。
+- 基线版本：`usememos/memos` @ tag `26.11.3`（`git describe --tags` 会显示 `26.11.3-29-g…`：29 个 fork 提交在其上）。`upstream/main` 已到 `26.12.0-rc.1`，本分支刻意只跟稳定线，未跟进预发布线。
 - 改动范围：存储层与 file server 的 Go 代码、`store/attachment.go` 清理逻辑、1 个 README、2 个测试文件，外加 fork 的 CI 与文档；不涉及 proto、数据库 schema、前端
 - 新增依赖：**无**
 
@@ -249,7 +249,7 @@ Get-ChildItem "$DATA/.thumbnail_cache" -Filter "*.display.*" | Remove-Item
 
 | 项 | 值 |
 | --- | --- |
-| `origin`（自己的 fork） | `git@github.com:shinyes/memos.git`，可读可写 |
+| `origin`（自己的 fork） | `git@github.com:yoookas/memos.git`，可读可写（旧名 `shinyes/memos` 仍会重定向） |
 | `upstream`（官方） | `git@github.com:usememos/memos.git`，**push 地址为 `DISABLED`**（本地拦截，改动永远不会流向官方） |
 | `remote.pushDefault` | `origin`（裸 `git push` 只去自己的 fork） |
 | `rerere.enabled` / `rerere.autoupdate` | `true`（同一处冲突解过一次后自动复用） |
@@ -297,6 +297,9 @@ git merge --ff-only --no-stat "$TARGET"
 git checkout feat/object-storage-image-derivatives
 git rebase "$TARGET"
 # 若冲突：走 10.4
+
+# 步骤 3.5 — 把镜像基线版本改成同一个 TARGET
+# 编辑 .github/workflows/fork-image.yml 的 FORK_BASE_VERSION，与 TARGET 一致
 
 # 步骤 4 — 验证（同步结果必须仍然能构建并通过测试）
 go build ./server/fileserver/... ./provider/storage/... ./store/...
@@ -383,7 +386,7 @@ git log --oneline upstream/main -- server/fileserver/fileserver.go provider/stor
 
 改动**已提交**在分支 `feat/object-storage-image-derivatives` 上。本轮 `main` 固定到稳定 tag `26.11.3`；`upstream/main` 已推进到 `26.12.0-rc.1`，所以 `git rev-list --left-right --count upstream/main...main` 不再是 `0 0`——这是刻意只跟稳定线的结果，不是 `main` 上有了自己的提交。
 
-rebase 会改写每个提交的哈希，当前提交以 `git log --oneline 26.11.3..HEAD` 为准（28 个，含本提交）。逻辑上按关注点分成存储层、file server、store 清理、CI/文档几组；file server 组依赖存储层组（用到 `GetProcessedObjectStream` 与 `ErrObjectProcessingRefused`），顺序不能颠倒。
+rebase 会改写每个提交的哈希，当前提交以 `git log --oneline 26.11.3..HEAD` 为准（29 个，含本提交）。逻辑上按关注点分成存储层、file server、store 清理、CI/文档几组；file server 组依赖存储层组（用到 `GetProcessedObjectStream` 与 `ErrObjectProcessingRefused`），顺序不能颠倒。
 
 工作树里剩下的两个未跟踪目录已加进**本地**排除文件 `.git/info/exclude`，不会产生任何跟踪改动、永远不与上游冲突：
 
@@ -392,7 +395,7 @@ rebase 会改写每个提交的哈希，当前提交以 `git log --oneline 26.11
 | `.heic-poc/` | 前期调研工具（`probe.exe` 探测 HEIC、`bench.exe` 编码基准、合成样本） | 已在排除列表；G1/G3 验证时可继续用 |
 | `.heic-poc-cache/` | Go 模块与构建缓存（约 2.8 GB） | 已在排除列表；纯缓存，可安全删除（下次构建重新下载） |
 
-本轮 rebase 尚未推送，`origin` 上仍是旧基线。推送会触发镜像构建（见第 13 节）；rebase 改写了历史，必须用 `--force-with-lease`：
+本轮 rebase 已提交。首次推送时 `origin` 上还是旧基线；推送会触发镜像构建（见第 13 节）。rebase 改写了历史，必须用 `--force-with-lease`：
 
 ```bash
 git push --force-with-lease origin feat/object-storage-image-derivatives
@@ -413,11 +416,11 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 ### Tag 规则
 
 ```
-<上游最新发版号>-c.<构建日期 YY.MM.DD, UTC>.<运行号>
-例：26.10.0-rc.2-c.26.10.27.18
+<fork 基线 tag>-c.<构建日期 YY.MM.DD, UTC>.<运行号>
+例：26.11.3-c.26.12.04.21
 ```
 
-「上游最新发版号」包含 `-rc.N` 预发布版：构建时取 `repos/usememos/memos/releases` 的最新一条。当前最新 release 是 `26.12.0-rc.1`，而本分支基线固定在稳定版 `26.11.3`，所以镜像名会显示 `26.12.0-rc.1-c.…`——它表示"基于最新上游发布线"，**不表示代码已跟进该 RC**。
+「fork 基线 tag」写在 `.github/workflows/fork-image.yml` 的 `FORK_BASE_VERSION`，必须与本轮 rebase 的 `TARGET` 一致。它不再取上游最新 release，所以 `26.11.3` 基线的构建不会被标成 `26.12.0-rc.1`；镜像名只表示"基于哪条上游 tag"。
 
 各部分的理由：
 
@@ -426,15 +429,15 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 | 构建日期 | 说明镜像哪天构建的——运行号做不到这件事 |
 | 运行号 | 保证同一天多次构建不撞 tag；工作流级单调递增，永不重复 |
 
-**前缀问题（重要）**：tag 刻意不加 `fork-` 前缀。代价是上游改用 CalVer 之后，tag 形如 `26.10.0-rc.2-c.26.10.27.18`——**以两位数字开头**，而 `[1-9][0-9].*` 正是触发上游发布工作流的 glob。之所以仍可接受：**tag 由 `gh release create` 通过 API 创建，而 API 建 ref 不产生 `push` 事件**，只有 git 推送 tag 才会。因此唯一的纪律是**永不推送 tag**（见下方运维提示）。首次验证：本 fork 上由 API 创建的 tag 没有触发任何额外汇作流运行。
+**前缀问题（重要）**：tag 刻意不加 `fork-` 前缀。代价是上游改用 CalVer 之后，tag 形如 `26.11.3-c.26.12.04.21`——**以两位数字开头**，而 `[1-9][0-9].*` 正是触发上游发布工作流的 glob。之所以仍可接受：**tag 由 `gh release create` 通过 API 创建，而 API 建 ref 不产生 `push` 事件**，只有 git 推送 tag 才会。因此唯一的纪律是**永不推送 tag**（见下方运维提示）。首次验证：本 fork 上由 API 创建的 tag 没有触发任何额外汇作流运行。
 
-上游版本号每次构建实时取自 `gh api 'repos/usememos/memos/releases?per_page=1'`（含预发布），所以**上游发新版后 fork tag 自动跟随**。注意它表示"基于哪条上游发布线"，不等于"恰好是那个发版"，也不等于本分支基线：本轮基线是 `26.11.3`，镜像名却会跟到 `26.12.0-rc.1`。（`scripts/release_version.sh` 只接受 CalVer，所以本 fork 的 tag 官方工具链不认，这是刻意的。）
+镜像 tag 的基线版本是手写的 `FORK_BASE_VERSION`，同步上游时必须和 `TARGET` 一起改，否则镜像名会指向错误的发布线。它只表示"基于哪条上游 tag"，不等于"恰好是那个发版"。（`scripts/release_version.sh` 只接受 CalVer，所以本 fork 的 tag 官方工具链不认，这是刻意的。）
 
 ### 产出
 
 | 位置 | 内容 |
 | --- | --- |
-| GHCR | `ghcr.io/shinyes/memos:<完整 tag>` 与 `:<运行号>`，指向同一 manifest list（amd64 + arm64）。早期版本还有个滚动的 `:fork` 别名，已去掉——导入旧 tar 时它会覆盖本机的同名标签 |
+| GHCR | `ghcr.io/yoookas/memos:<完整 tag>` 与 `:<运行号>`，指向同一 manifest list（amd64 + arm64）。早期版本还有个滚动的 `:fork` 别名，已去掉——导入旧 tar 时它会覆盖本机的同名标签 |
 | GitHub Release | 同名 tag 的 Release，附件 `memos-<tag>-amd64.tar.gz`（约 27 MB）、`memos-<tag>-arm64.tar.gz`（约 26 MB）、`SHA256SUMS.txt` |
 
 **tar 文件名带完整版本号**，例如 `memos-v0.31.0-c.26.10.04.5-amd64.tar.gz`，这样多次构建的下载文件放在同一个目录里也能分辨。代价是 `releases/latest/download/<文件名>` 这个固定链接不再固定（文件名随版本变化），下载时必须知道版本号——Release 页面和 `SHA256SUMS.txt` 里都有。
@@ -445,7 +448,7 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 
 ```bash
 # 走 GHCR（包需为 public，或先 docker login ghcr.io）
-docker pull ghcr.io/shinyes/memos:v0.31.0-c.26.10.04.5
+docker pull ghcr.io/yoookas/memos:26.11.3-c.26.12.04.21
 ```
 
 ```bash
@@ -453,7 +456,7 @@ docker pull ghcr.io/shinyes/memos:v0.31.0-c.26.10.04.5
 sha256sum -c SHA256SUMS.txt
 gunzip -c memos-v0.31.0-c.26.10.04.6-amd64.tar.gz | docker load
 # 载入后镜像只带一个标签，可直接写进 compose：
-#   ghcr.io/shinyes/memos:v0.31.0-c.26.10.04.6   ← 推荐写进 compose：固定、可追溯
+#   ghcr.io/yoookas/memos:26.11.3-c.26.12.04.21   ← 推荐写进 compose：固定、可追溯
 
 ```
 

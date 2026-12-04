@@ -3,8 +3,8 @@
 # the host can `docker load` them without pulling from a registry.
 #
 # Why a separate file instead of upstream's build-canary-image.yml:
-#   * that workflow only runs on pushes to `main`, and this fork keeps `main` as
-#     a pure mirror of upstream, so it would build the wrong tree;
+#   * that workflow only runs on pushes to `main`, while this fork builds from
+#     the change branch, so it would build the wrong tree;
 #   * it logs in to Docker Hub and pushes to the `neosmemo/memos` and
 #     `ghcr.io/usememos/memos` namespaces, which a fork has no rights to and no
 #     secrets for.
@@ -12,6 +12,12 @@
 # This file is fork-owned: upstream has no file with this name, so it never
 # conflicts when rebasing onto a newer upstream.
 name: Fork Image
+
+# The upstream tag this branch was rebased onto. Update it in the same change
+# that rebases the fork onto a newer upstream release, so the image tag never
+# claims a release line the code does not follow.
+env:
+  FORK_BASE_VERSION: "26.11.3"
 
 on:
   # Pushing the change branch is what starts a build. Documentation-only pushes
@@ -39,10 +45,9 @@ permissions:
 jobs:
   # Resolved once so the image tags and the release tag can never disagree.
   #
-  # The release tag is `<upstream release tag>-c.<build date>.<run number>`,
-  # for example `26.10-rc.1-c.26.10.26.17`: it names the newest upstream release,
-  # release candidates included, the UTC day the image was built, and the run
-  # that produced it.
+  # The release tag is `<fork base version>-c.<build date>.<run number>`,
+  # for example `26.11.3-c.26.12.05.17`: it names the upstream tag this branch
+  # was based on, the UTC day the image was built, and the run that produced it.
   #   * the date says when the image was built, which a run number does not;
   #   * the run number keeps a second build on the same day from colliding.
   #
@@ -62,23 +67,21 @@ jobs:
 
       - name: Resolve the build version and the release tag
         id: resolve
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(bash scripts/release_version.sh development-version)"
-          # The newest published release, release candidates included. While a
-          # calendar version is in testing, `releases/latest` still answers with the
-          # previous stable tag, so the build would be named after a release line
-          # it has already moved past. The list endpoint is newest first.
-          upstream="$(gh api 'repos/usememos/memos/releases?per_page=1' --jq '.[0].tag_name // empty' 2>/dev/null || true)"
-          upstream="${upstream:-v0.0.0}"
+          base="${FORK_BASE_VERSION}"
+          if [ -z "$base" ]; then
+            echo "FORK_BASE_VERSION is empty; set it to the upstream tag this branch is based on." >&2
+            exit 1
+          fi
           # Build date in UTC, the clock the repository's own development version
           # is derived from.
           build_date="$(date -u +%y.%m.%d)"
-          fork_tag="${upstream}-c.${build_date}.${{ github.run_number }}"
+          fork_tag="${base}-c.${build_date}.${{ github.run_number }}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "fork_tag=$fork_tag" >> "$GITHUB_OUTPUT"
           echo "development version: $version"
+          echo "base version:        $base"
           echo "release tag:         $fork_tag"
 
   # server/frontend/dist is baked into the binary by go:embed, and
