@@ -215,12 +215,10 @@ jobs:
           image="ghcr.io/${{ github.repository }}:${FORK_TAG}"
           # The tag resolves to a multi-platform manifest list. A runner that
           # pulled only one platform does not have the other platform's manifest
-          # blob, so `docker save <tag>` can fail with "content digest ... not
-          # found". Point the tag at the pulled image ID first; the tarball then
-          # carries exactly the one tag the host should end up with after
-          # `docker load`.
-          docker tag "$(docker image inspect --format '{{.Id}}' "$image")" "$image"
-          docker save "$image" | gzip -1 > "$name"
+          # blob, so a plain `docker save <tag>` can fail with "content digest ...
+          # not found". --platform selects the variant this matrix entry pulled,
+          # and the tarball still carries the release tag for `docker load`.
+          docker save --platform "${{ matrix.platform }}" "$image" | gzip -1 > "$name"
           ls -lh "$name"
           # A failed save used to leave a 20-byte gzip behind and still pass the
           # step. Refuse to upload something that cannot be an image.

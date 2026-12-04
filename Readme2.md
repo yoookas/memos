@@ -7,7 +7,7 @@
 > - **部署顺序**：先把对象迁到 COS、把存储条目的 endpoint 指过去，**再**部署这个构建。顺序反了会出现"所有 HEIC 都不显示"的窗口期，**包括你现在能看的那些旧照片**（它们当前读的是还留着的 Bitiful S4）；
 > - 文中性能、缓存与限制部分的具体数字，是上一轮针对 Bitiful CoreIX 实测得到的，尚未逐条在腾讯云上复测。
 
-- 基线版本：`usememos/memos` @ tag `26.11.3`（`git describe --tags` 会显示 `26.11.3-30-g…`：30 个 fork 提交在其上）。`upstream/main` 已到 `26.12.0-rc.1`，本分支刻意只跟稳定线，未跟进预发布线。
+- 基线版本：`usememos/memos` @ tag `26.11.3`（`git describe --tags` 会显示 `26.11.3-31-g…`：31 个 fork 提交在其上）。`upstream/main` 已到 `26.12.0-rc.1`，本分支刻意只跟稳定线，未跟进预发布线。
 - 改动范围：存储层与 file server 的 Go 代码、`store/attachment.go` 清理逻辑、1 个 README、2 个测试文件，外加 fork 的 CI 与文档；不涉及 proto、数据库 schema、前端
 - 新增依赖：**无**
 
@@ -386,7 +386,7 @@ git log --oneline upstream/main -- server/fileserver/fileserver.go provider/stor
 
 改动**已提交**在分支 `feat/object-storage-image-derivatives` 上。本轮 `main` 固定到稳定 tag `26.11.3`；`upstream/main` 已推进到 `26.12.0-rc.1`，所以 `git rev-list --left-right --count upstream/main...main` 不再是 `0 0`——这是刻意只跟稳定线的结果，不是 `main` 上有了自己的提交。
 
-rebase 会改写每个提交的哈希，当前提交以 `git log --oneline 26.11.3..HEAD` 为准（30 个）。逻辑上按关注点分成存储层、file server、store 清理、CI/文档几组；file server 组依赖存储层组（用到 `GetProcessedObjectStream` 与 `ErrObjectProcessingRefused`），顺序不能颠倒。
+rebase 会改写每个提交的哈希，当前提交以 `git log --oneline 26.11.3..HEAD` 为准（31 个）。逻辑上按关注点分成存储层、file server、store 清理、CI/文档几组；file server 组依赖存储层组（用到 `GetProcessedObjectStream` 与 `ErrObjectProcessingRefused`），顺序不能颠倒。
 
 工作树里剩下的两个未跟踪目录已加进**本地**排除文件 `.git/info/exclude`，不会产生任何跟踪改动、永远不与上游冲突：
 
