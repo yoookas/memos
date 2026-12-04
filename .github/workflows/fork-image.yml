@@ -210,11 +210,25 @@ jobs:
         env:
           FORK_TAG: ${{ needs.meta.outputs.fork_tag }}
         run: |
+          set -o pipefail
           name="memos-${FORK_TAG}-${{ matrix.arch }}.tar.gz"
-          # Saved by its release tag, so the tarball carries exactly the one tag the
-          # host should end up with after `docker load`.
-          docker save "ghcr.io/${{ github.repository }}:${FORK_TAG}" | gzip -1 > "$name"
+          image="ghcr.io/${{ github.repository }}:${FORK_TAG}"
+          # The tag resolves to a multi-platform manifest list. A runner that
+          # pulled only one platform does not have the other platform's manifest
+          # blob, so `docker save <tag>` can fail with "content digest ... not
+          # found". Point the tag at the pulled image ID first; the tarball then
+          # carries exactly the one tag the host should end up with after
+          # `docker load`.
+          docker tag "$(docker image inspect --format '{{.Id}}' "$image")" "$image"
+          docker save "$image" | gzip -1 > "$name"
           ls -lh "$name"
+          # A failed save used to leave a 20-byte gzip behind and still pass the
+          # step. Refuse to upload something that cannot be an image.
+          size="$(stat -c%s "$name")"
+          if [ "$size" -lt 1000000 ]; then
+            echo "refusing to publish a ${size}-byte image tarball" >&2
+            exit 1
+          fi
 
       - name: Upload the tarball
         uses: actions/upload-artifact@v6
