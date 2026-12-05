@@ -417,7 +417,7 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 
 ```
 <fork 基线 tag>-c.<构建日期 YY.MM.DD, UTC>.<运行号>
-例：26.11.3-c.26.12.04.21
+例：26.11.3-c.26.12.04.23
 ```
 
 「fork 基线 tag」写在 `.github/workflows/fork-image.yml` 的 `FORK_BASE_VERSION`，必须与本轮 rebase 的 `TARGET` 一致。它不再取上游最新 release，所以 `26.11.3` 基线的构建不会被标成 `26.12.0-rc.1`；镜像名只表示"基于哪条上游 tag"。
@@ -429,7 +429,7 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 | 构建日期 | 说明镜像哪天构建的——运行号做不到这件事 |
 | 运行号 | 保证同一天多次构建不撞 tag；工作流级单调递增，永不重复 |
 
-**前缀问题（重要）**：tag 刻意不加 `fork-` 前缀。代价是上游改用 CalVer 之后，tag 形如 `26.11.3-c.26.12.04.21`——**以两位数字开头**，而 `[1-9][0-9].*` 正是触发上游发布工作流的 glob。之所以仍可接受：**tag 由 `gh release create` 通过 API 创建，而 API 建 ref 不产生 `push` 事件**，只有 git 推送 tag 才会。因此唯一的纪律是**永不推送 tag**（见下方运维提示）。首次验证：本 fork 上由 API 创建的 tag 没有触发任何额外汇作流运行。
+**前缀问题（重要）**：tag 刻意不加 `fork-` 前缀。代价是上游改用 CalVer 之后，tag 形如 `26.11.3-c.26.12.04.23`——**以两位数字开头**，而 `[1-9][0-9].*` 正是触发上游发布工作流的 glob。之所以仍可接受：**tag 由 `gh release create` 通过 API 创建，而 API 建 ref 不产生 `push` 事件**，只有 git 推送 tag 才会。因此唯一的纪律是**永不推送 tag**（见下方运维提示）。首次验证：本 fork 上由 API 创建的 tag 没有触发任何额外汇作流运行。
 
 镜像 tag 的基线版本是手写的 `FORK_BASE_VERSION`，同步上游时必须和 `TARGET` 一起改，否则镜像名会指向错误的发布线。它只表示"基于哪条上游 tag"，不等于"恰好是那个发版"。（`scripts/release_version.sh` 只接受 CalVer，所以本 fork 的 tag 官方工具链不认，这是刻意的。）
 
@@ -448,7 +448,7 @@ git push --force-with-lease origin feat/object-storage-image-derivatives
 
 ```bash
 # 走 GHCR（包需为 public，或先 docker login ghcr.io）
-docker pull ghcr.io/yoookas/memos:26.11.3-c.26.12.04.21
+docker pull ghcr.io/yoookas/memos:26.11.3-c.26.12.04.23
 ```
 
 ```bash
@@ -456,7 +456,7 @@ docker pull ghcr.io/yoookas/memos:26.11.3-c.26.12.04.21
 sha256sum -c SHA256SUMS.txt
 gunzip -c memos-v0.31.0-c.26.10.04.6-amd64.tar.gz | docker load
 # 载入后镜像只带一个标签，可直接写进 compose：
-#   ghcr.io/yoookas/memos:26.11.3-c.26.12.04.21   ← 推荐写进 compose：固定、可追溯
+#   ghcr.io/yoookas/memos:26.11.3-c.26.12.04.23   ← 推荐写进 compose：固定、可追溯
 
 ```
 
